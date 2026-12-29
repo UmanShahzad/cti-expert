@@ -3883,7 +3883,8 @@ async def hash_id(args: dict[str, Any]) -> dict[str, Any]:
     "behaviours matter: a feed with no key is reported as NOT CONSULTED rather than silently "
     "counted as clean, and OTX's own whitelist is respected so popular infrastructure is not "
     "flagged for merely appearing in pulses. Feodo Tracker (recent botnet C2 IPs, abuse.ch) and "
-    "OpenPhish (opt-in) are matched locally; an IP also gets a Tor relay NOTE for `date`, never "
+    "OpenPhish (opt-in) are matched locally; an IP also gets a Tor relay NOTE for `date`, and with "
+    "VPNDETECTION_API_KEY a VPN/Tor/relay/proxy NOTE, never "
     "scored. 'NO ADVERSE RECORD' is never a clean bill — fresh "
     "scam infrastructure is absent from every reputation feed for weeks, so judge new domains on "
     "their own artifacts instead.",

@@ -22,6 +22,7 @@ Aggregates threat reputation data for IPs, domains, URLs, and file hashes from f
 | Primary | MalwareBazaar | Hash | Unlimited | bazaar.abuse.ch |
 | Secondary | GreyNoise Community | IP | 50/week | greynoise.io |
 | Secondary | AlienVault OTX | IP, Domain | Unlimited | otx.alienvault.com |
+| Secondary | VPNDetection | IP | — | app.vpndetection.io/auth/signup |
 | Secondary | URLhaus | URL | Unlimited | None required |
 | Secondary | ThreatFox | Domain, IP, Hash | Unlimited | None required |
 | Secondary | **URLScan.io** | Domain, URL, IP | 100 scans/day free | https://urlscan.io/user/signup |
@@ -54,6 +55,13 @@ An IP that was a Tor relay on the date in question belongs to a relay volunteer,
 operator. ExoneraTor gives the dated yes/no; Onionoo adds current relay details but keeps only
 relays seen in about the last week, so its silence is never a "no". `reputation_check.py` adds
 the answer for an IP as a note only, never a signal.
+
+### VPN, Tor and proxy exits — VPNDetection
+
+An address on a VPN, Tor, a privacy relay or a proxy is shared by everybody on that service, so it
+places nobody and names no operator. With `VPNDETECTION_API_KEY` set, `reputation_check.py` adds
+the answer for an IP as a note only, never a signal. A free key answers VPN, Tor and relay; the
+proxy and hosting flags need a paid one, and `not_answered` lists the ones the key left out.
 
 ---
 
@@ -90,6 +98,13 @@ curl -sG "https://api.abuseipdb.com/api/v2/check" \
 curl -s "https://api.greynoise.io/v3/community/<IP>" \
   -H "key: <YOUR_KEY>" | jq .
 # Returns: noise (bool), riot (bool), classification, name, link
+```
+
+**IP — VPNDetection:**
+```bash
+curl -s "https://api.vpndetection.io/<IP>" \
+  -H "Authorization: Bearer <YOUR_KEY>" | jq '{is_vpn, is_tor, is_relay, location, asn}'
+# A flag that is null was not answered by this key's plan; it is not a "no"
 ```
 
 **IP — AlienVault OTX:**

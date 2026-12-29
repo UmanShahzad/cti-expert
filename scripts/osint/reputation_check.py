@@ -32,6 +32,9 @@ listed the indicator (same vendor, never a second feed). A stale copy is used wi
 Tor relay history (tor_history.py) for an IP is a NOTE only, never scored: a Tor relay's address
 holder is a relay volunteer, not the operator.
 
+VPNDetection (VPNDETECTION_API_KEY) for an IP is a NOTE only too: a VPN, Tor or proxy exit is shared
+by everybody on that service, so whoever holds the address is not the operator.
+
 Absence of record is reported as absence of record. Nothing here proves an indicator is benign.
 
 Usage:
@@ -180,6 +183,38 @@ def abuseipdb(ind, kind):
             "total_reports": x.get("totalReports"), "country": x.get("countryCode"),
             "isp": x.get("isp")}
 
+
+# What each flag says the address is, as the note words it. A free key answers the first three; the
+# others come with a paid key and are absent otherwise, which is "not answered", never "no".
+_VPND_CORE = {"is_vpn": "a VPN", "is_tor": "a Tor relay", "is_relay": "a privacy relay"}
+_VPND_PAID = {"is_resproxy": "a residential proxy", "is_dcproxy": "a datacenter proxy",
+              "is_mobproxy": "a mobile proxy", "is_ispproxy": "an ISP proxy",
+              "is_pubproxy": "a public proxy", "is_hosting": "a hosting provider"}
+
+
+def vpndetection(ind, kind):
+    """Is this IP a VPN, a Tor relay, a privacy relay or a proxy? Context, never a signal.
+
+    Queried only when its key is set. A 200 that is not the documented shape is `unavailable`, and
+    the flags the key's plan leaves out are listed in `not_answered`, so neither reads as a no.
+    """
+    if kind != "ip":
+        return {"status": "n/a for this indicator type"}
+    k = keyed_feeds.secret("VPNDETECTION_API_KEY")
+    if not k:
+        return {"status": "NOT CONSULTED — no VPNDETECTION_API_KEY set"}
+    d, err = _get(f"https://api.vpndetection.io/{urllib.parse.quote(ind)}",
+                  headers={"Authorization": f"Bearer {k}"})
+    if err:
+        return {"status": f"unavailable ({err})"}
+    flags = {**_VPND_CORE, **_VPND_PAID}
+    if (not isinstance(d, dict) or not all(isinstance(d.get(f), bool) for f in _VPND_CORE)
+            or not all(isinstance(d[f], bool) for f in _VPND_PAID if f in d)):
+        return {"status": "unavailable (malformed response)"}
+    named = [x.get("provider_name") for x in (d.get("vpn"), d.get("relay")) if isinstance(x, dict)]
+    return {"status": "ok", "is": [flags[f] for f in flags if d.get(f)],
+            "provider": next((n for n in named if isinstance(n, str) and n), None),
+            "not_answered": [f for f in _VPND_PAID if f not in d]}
 
 
 def _apex(host):
@@ -495,6 +530,13 @@ def verdict(res, mode):
     tor = res["sources"].get("tor_history", {})
     if tor.get("note"):
         res.setdefault("notes", []).append(f"Tor relay history: {tor['note']} — not scored")
+    # The same for what an address is behind. Hosting alone is not shared, so it stays in `sources`.
+    vd = res["sources"].get("vpndetection", {})
+    shared = [w for w in vd.get("is") or [] if w != _VPND_PAID["is_hosting"]]
+    if shared:
+        res.setdefault("notes", []).append(
+            f"VPNDetection: {', '.join(shared)}" + (f" ({vd['provider']})" if vd.get("provider") else "")
+            + " — many people share this address, so its holder is not the operator; not scored")
 
     if consulted == 0:
         return {"verdict": "UNKNOWN", "confidence": "none",
@@ -546,6 +588,7 @@ def main():
     res["sources"]["virustotal"] = virustotal(ind, kind)
     if kind == "ip":
         res["sources"]["abuseipdb"] = abuseipdb(ind, kind)
+        res["sources"]["vpndetection"] = vpndetection(ind, kind)
     if a.mode == "scam":
         res["sources"]["ransomware_live"] = ransomware_live(ind, kind)
     res["sources"]["chongluadao"] = chongluadao(ind, kind)

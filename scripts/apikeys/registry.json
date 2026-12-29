@@ -487,6 +487,20 @@
       "unlocks": "/webpivot + IP enrichment: ASN/org, reverse hostname, geo, and privacy flags (hosting/proxy/vpn/tor/relay) for an IP"
     },
     {
+      "id": "vpndetection",
+      "name": "VPNDetection",
+      "env": "VPNDETECTION_API_KEY",
+      "category": "infra",
+      "tier": "freemium",
+      "url": "https://app.vpndetection.io/auth/signup",
+      "unlocks": "/threat-check: whether an IP is a VPN, a Tor relay or a privacy relay, as a note that is never scored; a paid key adds the proxy and hosting flags. Only the IP is sent (https://vpndetection.io/terms, https://vpndetection.io/privacy)",
+      "test": {
+        "url": "https://api.vpndetection.io/8.8.8.8",
+        "bearer": true,
+        "expect_json": "is_vpn"
+      }
+    },
+    {
       "id": "flaresolverr",
       "name": "FlareSolverr",
       "env": "FLARESOLVERR_URL",
